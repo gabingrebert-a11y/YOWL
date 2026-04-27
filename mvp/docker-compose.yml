@@ -1,0 +1,66 @@
+version: '3.8'
+
+services:
+
+  db:
+    image: postgres:15
+    container_name: db_chessforum
+    restart: always
+    environment:
+      POSTGRES_USER: ${USER_DB} 
+      POSTGRES_PASSWORD: ${MDP_DB}
+      POSTGRES_DB: ${NAME_DB}
+
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./backend/pg_data:/var/lib/postgresql/data
+      - ./backend/init.sql:/docker-entrypoint-initdb.d/init.sql
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${USER_DB} -d ${NAME_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  adminer:
+    image: adminer
+    restart: always
+    ports:
+      - "8040:8080"
+      
+      
+  backend:
+    build: ./backend
+    ports:
+      - "${PORT_BACK}:3000"
+    environment:
+      MDP_DB: ${MDP_DB}
+      USER_DB: ${USER_DB}
+      NAME_DB: ${NAME_DB}
+      HOST_DB: ${HOST_DB}
+      PORT_BACK: ${PORT_BACK}
+      PORT_DB: ${PORT_DB}
+      PORT: 3000
+      TZ: Europe/Paris
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  frontend:
+    build: ./FrontEnd/ChessForum
+    ports:
+      - "${PORT_FRONT}:5173"
+    environment:
+      TZ: Europe/Paris
+      VITE_API_URL: http://localhost:${PORT_BACK}
+    volumes:
+      - ./FrontEnd/ChessForum:/app
+      - /app/node_modules
+    depends_on:
+      - backend
+
+volumes:
+  db_data:
